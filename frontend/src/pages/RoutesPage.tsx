@@ -17,7 +17,6 @@ import "./RoutesPage.css";
 export default function RoutesPage() {
   const { data, loading, error, loadRoutes } = useRoutes();
 
-  const [selectedRoute, setSelectedRoute] = useState(0);
   const [interval, setInterval] = useState<WeatherInterval>("25");
   const [originCity, setOriginCity] = useState<City | null>(null);
   const [destinationCity, setDestinationCity] = useState<City | null>(null);
@@ -51,11 +50,6 @@ export default function RoutesPage() {
 
     await loadRoutes(payload);
   }
-
-  const path = data?.paths[selectedRoute];
-
-  const analysis =
-    data?.weather_segment[interval]?.[selectedRoute];
 
   return (
   <main className="routes-page">
@@ -133,87 +127,84 @@ export default function RoutesPage() {
           </div>
         </section>
       )}
-      </aside>
-
       {error && (
         <p className="error-message">{error}</p>
       )}
+      </aside>
 
-      {data && (
-    <section className="dashboard-content">
-      <section className="route-controls">
 
-        <section className="routes-summary">
-          {data.paths.map((_, index) => {
-            const analysis =
-              data.weather_segment[interval]?.[index];
 
-            if (!analysis) return null;
+      <section className="dashboard-content">
+  {data && (
+    <section className="routes-summary">
+      {data.paths.map((_, index) => {
+        const analysis =
+          data.weather_segment[interval]?.[index];
 
-            return (
-              <article
-                key={index}
-                className={`route-card ${
-                  analysis.best_route ? "best-route" : ""
-                }`}
-              >
-                <div className="route-card-header">
-                  <h3>Route {index + 1}</h3>
+        if (!analysis) return null;
 
-                  {analysis.best_route && (
-                    <span className="best-route-label">
-                      Best route
-                    </span>
-                  )}
-                </div>
+        return (
+          <article
+            key={index}
+            className={`route-card ${
+              analysis.best_route ? "best-route" : ""
+            }`}
+          >
+            <div className="route-card-header">
+              <h3>Route {index + 1}</h3>
 
-                <div class="route-eta">
-                  <span>Estimated travel time</span>
-                  <strong>
-                    {analysis.eta.hours} h {analysis.eta.minutes} m
-                  </strong>
-                </div>
-
-                <div className="route-card-details">
-                  <p>
-                    <strong>Average risk:</strong>{" "}
-                    {analysis.average_risk}
-                  </p>
-
-                  <p>
-                    <strong>High-risk miles:</strong>{" "}
-                    {analysis.high_miles}
-                  </p>
-
-                  <p>
-                    <strong>Severe-risk miles:</strong>{" "}
-                    {analysis.severe_miles}
-                  </p>
-                </div>
-              </article>
-            );
-          })}
-        </section>
-
-        <section className="map-container">
-          <RouteMap
-            paths={data?.paths ?? []}
-            analyses={data?.weather_segment[interval] ?? []}
-          />
-
-          {data && <RiskLegend />}
-
-          {!data && !loading && (
-            <div className="map-initial-message">
-              Select an origin and destination to calculate routes.
+              {analysis.best_route && (
+                <span className="best-route-label">
+                  Best route
+                </span>
+              )}
             </div>
-          )}
 
-          {loading && <LoadingOverlay />}
-        </section>
-      </section>
+            <div className="route-eta">
+              <span>Estimated travel time</span>
+              <strong>
+                {analysis.eta.hours} h {analysis.eta.minutes} m
+              </strong>
+            </div>
+
+            <div className="route-card-details">
+              <p>
+                <strong>Average risk:</strong>{" "}
+                {analysis.average_risk}
+              </p>
+
+              <p>
+                <strong>High-risk miles:</strong>{" "}
+                {analysis.high_miles}
+              </p>
+
+              <p>
+                <strong>Severe-risk miles:</strong>{" "}
+                {analysis.severe_miles}
+              </p>
+            </div>
+          </article>
+        );
+      })}
     </section>
-)}
+  )}
+
+  <section className="map-container">
+    <RouteMap
+      paths={data?.paths ?? []}
+      analyses={data?.weather_segment[interval] ?? []}
+    />
+
+    {data && <RiskLegend />}
+
+    {!data && !loading && (
+      <div className="map-initial-message">
+        Select an origin and destination to calculate routes.
+      </div>
+    )}
+
+  </section>
+</section>
   </div>
     </main>
   );
