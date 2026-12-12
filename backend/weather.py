@@ -1,5 +1,13 @@
+import time
+import logging
+import random
+
 import requests
 import numpy as np
+
+logger = logging.getLogger(__name__)
+
+WEATHER_API_URL = "https://api.open-meteo.com/v1/forecast"
 
 def get_weather_for_segment(segment, initial_datetime, final_datetime, weight):
     lats, longs = [], []
@@ -15,9 +23,9 @@ def get_weather_for_segment(segment, initial_datetime, final_datetime, weight):
         "wind_speed_unit": "mph",
     	"precipitation_unit": "inch",
     }
-    response = requests.get(
-        url="https://api.open-meteo.com/v1/forecast",
-        params=params
+    response = weather_api_request(
+        params=params,
+        retries=10
     )
     body = response.json()
     weather_path = {
@@ -45,7 +53,8 @@ def get_weather_for_segment(segment, initial_datetime, final_datetime, weight):
             "rain": body[i]["hourly"]["rain"][j],
             "snowfall": body[i]["hourly"]["snowfall"][j],
             "wind": body[i]["hourly"]["wind_speed_10m"][j],
-            "risk": risk
+            "risk": risk,
+            "eta": from_eta_to_hour_minute(coordinates["ETA"])
         })
         total_risk += risk
         if risk == 4:
@@ -55,7 +64,7 @@ def get_weather_for_segment(segment, initial_datetime, final_datetime, weight):
         if risk == 2:
             weather_path["high_miles"] += 1
         i = i + 1
-    weather_path["average_risk"] = total_risk / total_segments
+    weather_path["average_risk"] = np.round(total_risk / total_segments, 2)
     return weather_path
 
 def calculate_risk(rain, snowfall, wind, weight):
@@ -88,12 +97,63 @@ def calculate_risk(rain, snowfall, wind, weight):
         risk_wind = 4
     if snowfall < 0.5:
         risk_snowfall = 0
-    elif snowfall < 0.1: 
+    elif snowfall < 1: 
         risk_snowfall = 1
-    elif snowfall < 0.2: 
+    elif snowfall < 2: 
         risk_snowfall = 2
     elif snowfall < 3: 
         risk_snowfall = 3
     else:
         risk_snowfall = 4
     return max(risk_rain, risk_wind, risk_snowfall)
+
+def from_eta_to_hour_minute(eta):
+    hours = eta // 1
+    minutes = np.floor((eta - hours) * 60)
+    return {"hours": hours, "minutes": minutes}
+
+def weather_api_request(params, retries=10):
+    for attempt in range(retries + 1):
+        try:
+            response = requests.get(
+                url=WEATHER_API_URL,
+                params=params,
+                timeout=(5, 30)
+            )
+
+            response.raise_for_status()
+            return response
+
+        except requests.exceptions.HTTPError as exc:
+            status_code = exc.response.status_code
+
+            if status_code not in (429, 500, 502, 503, 504):
+                raise
+
+            if attempt == retries:
+                raise
+
+            retry_after = exc.response.headers.get("Retry-After")
+
+            if retry_after and retry_after.isdigit():
+                delay = int(retry_after)
+            else:
+                delay = 5 * (2 ** attempt) + random.uniform(0, 1)
+
+            logger.warning(
+                "Weather API error %s: %s. Retrying in %.2fs",
+                status_code,
+                exc.response.text,
+                delay
+            )
+
+            time.sleep(delay)
+
+        except (
+            requests.exceptions.ConnectionError,
+            requests.exceptions.Timeout
+        ):
+            if attempt == retries:
+                raise
+
+            time.sleep(5 * (2 ** attempt))

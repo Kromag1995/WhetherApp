@@ -4,8 +4,10 @@ import {
   TileLayer,
   CircleMarker,
   useMap,
+  Pane,
 } from "react-leaflet";
 
+import WeatherCheckpointLayer from "./WeatherCheckpointLayer";
 import RouteRiskLayer from "./RouteRiskLayer";
 
 import type {
@@ -29,9 +31,23 @@ function MapController({ paths }: { paths: RoutePath[] }) {
     );
 
     if (positions.length > 0) {
-      map.fitBounds(positions, { padding: [40, 40] });
+      map.invalidateSize();
+
+      map.fitBounds(positions, {
+        padding: [40, 40],
+      });
     }
   }, [map, paths]);
+
+  useEffect(() => {
+    const observer = new ResizeObserver(() => {
+      map.invalidateSize();
+    });
+
+    observer.observe(map.getContainer());
+
+    return () => observer.disconnect();
+  }, [map]);
 
   return null;
 }
@@ -39,29 +55,46 @@ function MapController({ paths }: { paths: RoutePath[] }) {
 export default function RouteMap({ paths, analyses }: Props) {
   const firstPath = paths[0];
 
-  if (!firstPath || firstPath.coordinates.length === 0) {
-    return <p>No hay coordenadas disponibles.</p>;
-  }
+  const hasRoutes = Boolean(firstPath?.coordinates.length);
 
-  const first = firstPath.coordinates[0];
-  const last = firstPath.coordinates[firstPath.coordinates.length - 1];
+  const first = firstPath?.coordinates[0];
 
-  const origin: [number, number] = [first[1], first[0]];
-  const destination: [number, number] = [last[1], last[0]];
+  const last = firstPath?.coordinates[
+    firstPath.coordinates.length - 1
+  ];
 
-  // Dibujar primero las rutas normales y al final la mejor ruta.
-  const routeIndexes = paths
-    .map((_, index) => index)
-    .sort((a, b) =>
-      Number(analyses[a]?.best_route) -
-      Number(analyses[b]?.best_route)
-    );
+  const origin: [number, number] | null = first
+    ? [first[1], first[0]]
+    : null;
+
+  const destination: [number, number] | null = last
+    ? [last[1], last[0]]
+    : null;
+
+  const defaultCenter: [number, number] = [54.5, -105]
+
+  const routes = paths.flatMap((path, index) => {
+    const analysis = analyses[index];
+
+    if (!analysis) return [];
+
+    return [{ path, analysis, index }];
+  });
+
+  const alternativeRoutes = routes.filter(
+    ({ analysis }) => !analysis.best_route
+  );
+
+  const bestRoutes = routes.filter(
+    ({ analysis }) => analysis.best_route
+  );
 
   return (
     <MapContainer
-      center={origin}
-      zoom={6}
-      style={{ height: "600px", width: "100%" }}
+      center={origin ?? defaultCenter}
+      zoom={hasRoutes ? 6 : 4}
+      zoomSnap={0.25}
+      className="route-map"
     >
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -70,43 +103,99 @@ export default function RouteMap({ paths, analyses }: Props) {
 
       <MapController paths={paths} />
 
-      {routeIndexes.map((index) => {
-        const path = paths[index];
-        const analysis = analyses[index];
-
-        if (!path || !analysis) return null;
-
-        return (
+      {/* Alternative routes */}
+      <Pane
+        name="alternative-routes"
+        style={{ zIndex: 410 }}
+      >
+        {alternativeRoutes.map(({ path, analysis, index }) => (
           <RouteRiskLayer
             key={index}
             path={path}
             weatherSegments={analysis.weather_segments}
-            highlighted={analysis.best_route}
+            highlighted={false}
           />
-        );
-      })}
+        ))}
+      </Pane>
 
-      <CircleMarker
-        center={origin}
-        radius={8}
-        pathOptions={{
-          color: "#ffffff",
-          fillColor: "#2563EB",
-          fillOpacity: 1,
-          weight: 2,
-        }}
-      />
+      {/* Best routes */}
+      <Pane
+        name="best-routes"
+        style={{ zIndex: 420 }}
+      >
+        {bestRoutes.map(({ path, analysis, index }) => (
+          <RouteRiskLayer
+            key={index}
+            path={path}
+            weatherSegments={analysis.weather_segments}
+            highlighted={true}
+          />
+        ))}
+      </Pane>
 
-      <CircleMarker
-        center={destination}
-        radius={8}
-        pathOptions={{
-          color: "#ffffff",
-          fillColor: "#7C3AED",
-          fillOpacity: 1,
-          weight: 2,
-        }}
-      />
+      {/* Alternative route checkpoints */}
+      <Pane
+        name="alternative-checkpoints"
+        style={{ zIndex: 430 }}
+      >
+        {alternativeRoutes.map(({ analysis, index }) => (
+          <WeatherCheckpointLayer
+            key={index}
+            weatherSegments={analysis.weather_segments}
+            highlighted={false}
+            routeIndex={index}
+          />
+        ))}
+      </Pane>
+
+      {/* Best route checkpoints */}
+      <Pane
+        name="best-route-checkpoints"
+        style={{ zIndex: 440 }}
+      >
+        {bestRoutes.map(({ analysis, index }) => (
+          <WeatherCheckpointLayer
+            key={index}
+            weatherSegments={analysis.weather_segments}
+            highlighted={true}
+            routeIndex={index}
+          />
+        ))}
+      </Pane>
+
+      {/* Origin and destination */}
+      <Pane
+        name="route-endpoints"
+        style={{ zIndex: 450 }}
+      >
+        {origin && (
+          <CircleMarker
+            center={origin}
+            radius={8}
+            interactive={false}
+            pathOptions={{
+              color: "#ffffff",
+              fillColor: "#2563EB",
+              fillOpacity: 1,
+              weight: 2,
+            }}
+          />
+        )}
+
+        {destination && (
+          <CircleMarker
+            center={destination}
+            radius={8}
+            interactive={false}
+            pathOptions={{
+              color: "#ffffff",
+              fillColor: "#7C3AED",
+              fillOpacity: 1,
+              weight: 2,
+            }}
+          />
+        )}
+      </Pane>
     </MapContainer>
   );
 }

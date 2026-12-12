@@ -73,6 +73,13 @@ def get_weather_segments(segmented_paths, initial_datetime, weight):
                 weight=weight
             )
             weather_dict["arrival_datetime"] = segment["arrival_datetime"]
+            eta_datetime = datetime.fromisoformat(segment["arrival_datetime"]) - datetime.fromisoformat(initial_datetime)
+            eta_hours = eta_datetime.seconds/60/60
+            eta_minutes = (eta_hours-eta_hours//1) * 60 // 1
+            weather_dict["eta"] = {
+                "hours": eta_hours//1,
+                "minutes": eta_minutes
+            } 
             weather_segment[k].append(weather_dict)
     return weather_segment
 
@@ -109,6 +116,6 @@ def best_route(weather_segment):
             winner_arrival=datetime.fromisoformat(winner_segment["arrival_datetime"])
             if  versus_arrival <  winner_arrival:
                 winner_segment = versus_segment
-                continue
+
         winner_segment["best_route"] = True
     

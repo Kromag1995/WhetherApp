@@ -2,12 +2,18 @@ export type Coordinate = [number, number];
 
 export type WeatherInterval = "10" | "25" | "50";
 
+export interface ETA {
+  hours: number;
+  minutes: number;
+}
+
 export interface WeatherSegment {
   origin: [number, number]; // [latitud, longitud]
   risk: number;
   rain?: number;
   snowfall?: number;
   wind?: number;
+  eta?: ETA;
 }
 
 export interface RoutePath {
@@ -22,6 +28,7 @@ export interface RouteWeatherAnalysis {
   no_travel_risk: boolean;
   best_route: boolean;
   arrival_datetime: string;
+  eta?: ETA;
 }
 
 export interface RoutesResponse {
