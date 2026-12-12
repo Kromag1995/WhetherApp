@@ -2,3 +2,6 @@ db.sqlite3
 **/__pycache__
 **/node_modules
 *.env
+tsconfig.app.tsbuildinfo
+tsconfig.node.tsbuildinfo
+**/dist

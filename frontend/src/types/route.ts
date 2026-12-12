@@ -13,7 +13,7 @@ export interface WeatherSegment {
   rain?: number;
   snowfall?: number;
   wind?: number;
-  eta?: ETA;
+  eta: ETA;
 }
 
 export interface RoutePath {
@@ -28,7 +28,7 @@ export interface RouteWeatherAnalysis {
   no_travel_risk: boolean;
   best_route: boolean;
   arrival_datetime: string;
-  eta?: ETA;
+  eta: ETA;
 }
 
 export interface RoutesResponse {
@@ -44,4 +44,9 @@ export interface RouteRequest {
   destiny: [number, number];
   initial_datetime: string;
   load_weight: number;
+}
+
+export interface RiskSegment {
+  positions: [number, number][];
+  risk: number;
 }
