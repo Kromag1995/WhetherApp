@@ -34,6 +34,7 @@ export async function initializeCsrf(): Promise<void> {
 export async function fetchRoutes(
   payload: RouteRequest
 ): Promise<RoutesResponse> {
+  await initializeCsrf();
   const csrfToken = getCookie("csrftoken");
 
   if (!csrfToken) {
